@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TV Argentina</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.7/dist/hls.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#08080f;
+  --panel:#111120;
+  --panel2:#1a1a2e;
+  --panel3:#242440;
+  --accent:#e8002d;
+  --accent2:#ff3355;
+  --text:#f4f4f4;
+  --text2:#c0c0d8;
+  --text3:#8888aa;
+  --muted:#505070;
+  --green:#22c55e;
+  --yellow:#f59e0b;
+  --border:rgba(255,255,255,0.09);
+  --border2:rgba(255,255,255,0.18);
+}
+html,body{width:100%;height:100%;background:#000;color:var(--text);
+  font-family:'Segoe UI',system-ui,sans-serif;overflow:hidden;
+  user-select:none;-webkit-font-smoothing:antialiased;}
+#app{position:relative;width:100%;height:100vh;}
+
+/* ══════════════════════════════════════════
+   SPLASH SCREEN
+══════════════════════════════════════════ */
+#splash{
+  position:absolute;inset:0;z-index:100;
+  background:linear-gradient(135deg,#06060f 0%,#0f0f24 40%,#12001a 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transition:opacity .8s ease;
+}
+#splash.fade{opacity:0;pointer-events:none;}
+
+/* Logo grande en splash */
+#splash-logo-wrap{
+  display:flex;flex-direction:column;align-items:center;margin-bottom:36px;
+  animation:splashPop .7s cubic-bezier(.34,1.56,.64,1) forwards;
+}
+@keyframes splashPop{from{transform:scale(.6);opacity:0;}to{transform:scale(1);opacity:1;}}
+
+#splash-icon{
+  width:120px;height:120px;border-radius:28px;
+  background:linear-gradient(145deg,#e8002d,#7a0016);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 60px rgba(232,0,45,.5), 0 0 120px rgba(232,0,45,.2);
+  margin-bottom:18px;
+  position:relative;overflow:hidden;
+}
+#splash-icon::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.15) 0%,transparent 60%);
+}
+/* Antena SVG en el ícono */
+#splash-icon svg{width:72px;height:72px;filter:drop-shadow(0 2px 8px rgba(0,0,0,.4));}
+
+#splash-appname{
+  font-size:38px;font-weight:900;letter-spacing:-1px;
+  background:linear-gradient(90deg,#fff 0%,#ffb3c0 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+#splash-appname span{
+  background:linear-gradient(90deg,#e8002d,#ff6680);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+#splash-tagline{font-size:15px;color:var(--text3);margin-top:6px;letter-spacing:.5px;}
+
+/* Barra de progreso splash */
+#splash-bar-wrap{width:220px;margin-top:48px;}
+#splash-bar-bg{
+  width:100%;height:4px;background:rgba(255,255,255,.1);
+  border-radius:4px;overflow:hidden;
+}
+#splash-bar-fill{
+  height:100%;background:linear-gradient(90deg,#e8002d,#ff6680);
+  border-radius:4px;width:0%;
+  transition:width .1s linear;
+}
+#splash-status{
+  font-size:13px;color:var(--text3);text-align:center;margin-top:12px;
+  letter-spacing:.3px;
+}
+
+/* Estrellas de fondo splash */
+#splash-stars{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+.star{
+  position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;
+  animation:twinkle var(--d,3s) ease-in-out infinite var(--delay,0s);
+  opacity:0;
+}
+@keyframes twinkle{0%,100%{opacity:0;}50%{opacity:var(--op,.6);}}
+
+/* ══════════════════════════════════════════
+   VIDEO
+══════════════════════════════════════════ */
+#video-bg{position:absolute;inset:0;background:#000;z-index:0;}
+#vid{width:100%;height:100%;object-fit:contain;display:block;}
+
+/* ══════════════════════════════════════════
+   GRADIENTS
+══════════════════════════════════════════ */
+#g-left,#g-bot{position:absolute;z-index:8;pointer-events:none;transition:opacity .4s;}
+#g-left{top:0;left:0;bottom:0;width:500px;
+  background:linear-gradient(to right,rgba(0,0,0,.95) 0%,rgba(0,0,0,.55) 55%,transparent 100%);}
+#g-bot{bottom:0;left:0;right:0;height:200px;
+  background:linear-gradient(to top,rgba(0,0,0,.93) 0%,transparent 100%);}
+.g-off{opacity:0!important;}
+
+/* ══════════════════════════════════════════
+   SIDEBAR
+══════════════════════════════════════════ */
+#sidebar{
+  position:absolute;top:0;left:0;bottom:0;width:380px;z-index:20;
+  display:flex;flex-direction:column;
+  background:rgba(8,8,16,.98);
+  border-right:2px solid var(--border2);
+  transition:transform .32s cubic-bezier(.4,0,.2,1);
+}
+#sidebar.sb-off{transform:translateX(-384px);}
+
+/* Sidebar header con logo pequeño */
+#sb-head{
+  padding:20px 18px 14px;display:flex;align-items:center;gap:13px;
+  border-bottom:1px solid var(--border);flex-shrink:0;
+}
+#sb-mini-logo{
+  width:42px;height:42px;border-radius:10px;
+  background:linear-gradient(145deg,#e8002d,#7a0016);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+#sb-mini-logo svg{width:26px;height:26px;}
+#sb-head-text{}
+#sb-title{font-size:20px;font-weight:900;letter-spacing:-.3px;}
+#sb-subtitle{font-size:12px;color:var(--text3);margin-top:1px;}
+
+/* Search */
+#sb-srch-wrap{padding:12px 14px 8px;flex-shrink:0;}
+#sb-srch{
+  width:100%;background:var(--panel2);border:1.5px solid var(--border2);
+  border-radius:10px;padding:10px 12px 10px 38px;color:var(--text);
+  font-size:16px;outline:none;transition:border-color .15s;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2.5'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:12px center;
+}
+#sb-srch:focus{border-color:var(--accent);}
+#sb-srch::placeholder{color:var(--muted);}
+
+/* Cat tabs */
+#sb-cats{
+  display:flex;gap:7px;padding:6px 14px 10px;flex-shrink:0;
+  overflow-x:auto;scrollbar-width:none;
+}
+#sb-cats::-webkit-scrollbar{display:none;}
+.ctab{
+  padding:6px 14px;border-radius:20px;font-size:13px;font-weight:700;
+  cursor:pointer;background:var(--panel2);color:var(--text2);
+  border:1.5px solid var(--border2);white-space:nowrap;
+  transition:all .12s;flex-shrink:0;
+}
+.ctab.on{background:var(--accent);color:#fff;border-color:var(--accent);}
+.ctab:hover:not(.on){background:var(--panel3);}
+
+/* Channel list */
+#ch-list{
+  flex:1;overflow-y:auto;padding:2px 8px 16px;
+  scrollbar-width:thin;scrollbar-color:var(--panel3) transparent;
+}
+#ch-list::-webkit-scrollbar{width:5px;}
+#ch-list::-webkit-scrollbar-thumb{background:var(--panel3);border-radius:3px;}
+
+/* Group label */
+.g-label{
+  padding:10px 8px 5px;font-size:11px;font-weight:800;color:var(--muted);
+  letter-spacing:1.4px;text-transform:uppercase;
+  display:flex;align-items:center;gap:8px;margin-top:4px;
+}
+.g-label-line{flex:1;height:1px;background:var(--border);}
+
+/* Channel row */
+.ch{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 12px;border-radius:12px;cursor:pointer;
+  border:2px solid transparent;margin-bottom:3px;
+  transition:background .1s,border-color .1s;
+}
+.ch:hover{background:var(--panel2);}
+.ch.foc{background:var(--panel3);border-color:rgba(255,255,255,.25);}
+.ch.playing{background:rgba(232,0,45,.14);border-color:var(--accent);}
+.ch.foc.playing{background:rgba(232,0,45,.22);border-color:var(--accent2);}
+
+.ch-num{font-size:12px;color:var(--muted);width:26px;text-align:right;flex-shrink:0;font-weight:700;}
+.ch-thumb{
+  width:52px;height:36px;border-radius:7px;flex-shrink:0;overflow:hidden;
+  background:var(--panel3);display:flex;align-items:center;justify-content:center;
+}
+.ch-thumb img{width:100%;height:100%;object-fit:contain;}
+.ch-fb{
+  width:52px;height:36px;border-radius:7px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:900;color:#fff;text-align:center;line-height:1.1;
+}
+.ch-info{flex:1;min-width:0;}
+.ch-name{font-size:15px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ch-epg{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ch-r{display:flex;flex-direction:column;align-items:flex-end;gap:5px;}
+.ch-dot{width:8px;height:8px;border-radius:50%;background:var(--panel3);flex-shrink:0;}
+.ch-dot.live{background:var(--green);box-shadow:0 0 7px #22c55e80;}
+.ch-fav{font-size:16px;line-height:1;color:var(--muted);}
+.ch-fav.on{color:var(--yellow);}
+
+/* ══════════════════════════════════════════
+   INFO BAR (abajo)
+══════════════════════════════════════════ */
+#info-bar{
+  position:absolute;bottom:0;left:0;right:0;height:88px;z-index:20;
+  display:flex;align-items:center;gap:18px;padding:0 28px;
+  transition:transform .32s cubic-bezier(.4,0,.2,1);
+}
+#info-bar.ib-off{transform:translateY(90px);}
+
+#ib-logo-box{
+  width:64px;height:46px;border-radius:10px;flex-shrink:0;overflow:hidden;
+  background:rgba(255,255,255,.06);border:1.5px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+}
+#ib-logo-box img{width:100%;height:100%;object-fit:contain;}
+.ib-texts{flex:1;min-width:0;}
+#ib-name{font-size:26px;font-weight:900;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#ib-sub{font-size:14px;color:var(--text2);margin-top:3px;}
+#ib-prog{text-align:right;flex-shrink:0;max-width:260px;}
+#ib-ptitle{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#ib-ptime{font-size:12px;color:var(--muted);margin-top:3px;}
+
+/* ══════════════════════════════════════════
+   ZAP TOAST (centro-superior)
+══════════════════════════════════════════ */
+#zap{
+  position:absolute;top:0;left:0;right:0;z-index:30;
+  display:flex;align-items:center;justify-content:center;
+  padding-top:26px;pointer-events:none;
+  transition:opacity .3s;
+}
+#zap.zap-off{opacity:0;}
+#zap-inner{
+  background:rgba(8,8,20,.97);border:2px solid var(--border2);
+  border-radius:16px;padding:16px 24px 16px 18px;
+  display:flex;align-items:center;gap:18px;min-width:240px;
+  box-shadow:0 10px 40px rgba(0,0,0,.7);
+}
+#zap-logo{
+  width:64px;height:46px;border-radius:9px;flex-shrink:0;overflow:hidden;
+  background:var(--panel2);display:flex;align-items:center;justify-content:center;
+}
+#zap-logo img{width:100%;height:100%;object-fit:contain;}
+#zap-num{font-size:12px;font-weight:700;color:var(--muted);}
+#zap-name{font-size:22px;font-weight:900;margin-top:2px;letter-spacing:-.3px;}
+#zap-cat{font-size:13px;color:var(--text2);margin-top:3px;}
+#zap-prog{font-size:12px;color:var(--accent2);margin-top:4px;font-style:italic;}
+
+/* ══════════════════════════════════════════
+   LOADING / SEÑAL
+══════════════════════════════════════════ */
+#signal-wrap{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  z-index:25;display:none;
+  flex-direction:column;align-items:center;gap:18px;
+}
+#signal-wrap.show{display:flex;}
+
+/* Spinner grande y visible */
+.big-spin{
+  width:72px;height:72px;
+  border:6px solid rgba(255,255,255,.08);
+  border-top-color:var(--accent);
+  border-radius:50%;
+  animation:rot .9s linear infinite;
+}
+@keyframes rot{to{transform:rotate(360deg);}}
+
+#signal-ch-logo{
+  width:80px;height:56px;border-radius:10px;overflow:hidden;
+  background:var(--panel2);display:flex;align-items:center;justify-content:center;
+}
+#signal-ch-logo img{width:100%;height:100%;object-fit:contain;}
+#signal-msg{font-size:20px;font-weight:800;color:var(--text);}
+#signal-sub{font-size:14px;color:var(--text3);}
+
+/* No stream */
+#no-stream{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  z-index:26;display:none;
+  flex-direction:column;align-items:center;gap:12px;text-align:center;
+}
+#no-stream.show{display:flex;}
+#ns-icon{font-size:52px;}
+#ns-msg{font-size:20px;font-weight:800;}
+#ns-sub{font-size:14px;color:var(--text3);}
+
+/* ══════════════════════════════════════════
+   CLOCK
+══════════════════════════════════════════ */
+#clock{
+  position:absolute;top:18px;right:22px;z-index:22;
+  font-size:17px;font-weight:700;color:var(--text);letter-spacing:.5px;
+  pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.9);
+  transition:opacity .3s;
+}
+
+/* ══════════════════════════════════════════
+   HINT (esquina inferior izquierda)
+══════════════════════════════════════════ */
+#hint{
+  position:absolute;bottom:98px;left:22px;z-index:22;
+  font-size:14px;color:var(--text2);line-height:2.1;
+  pointer-events:none;transition:opacity .3s;
+  text-shadow:0 1px 6px rgba(0,0,0,.9);
+}
+.hk{
+  display:inline-block;background:rgba(255,255,255,.14);
+  border:1.5px solid rgba(255,255,255,.25);border-radius:5px;
+  padding:1px 7px;font-size:12px;font-weight:800;
+  margin-right:3px;color:#fff;
+}
+
+/* ══════════════════════════════════════════
+   FAV TOAST
+══════════════════════════════════════════ */
+#fav-toast{
+  position:absolute;top:90px;right:22px;z-index:40;
+  background:rgba(245,158,11,.95);border-radius:10px;
+  padding:10px 18px;font-size:15px;font-weight:800;color:#fff;
+  transform:translateX(130%);transition:transform .28s;
+  box-shadow:0 4px 20px rgba(0,0,0,.5);
+}
+#fav-toast.show{transform:translateX(0);}
+
+/* ══════════════════════════════════════════
+   STATUS BADGE (señal, discreto)
+══════════════════════════════════════════ */
+#status-badge{
+  position:absolute;bottom:100px;right:22px;z-index:35;
+  background:rgba(8,8,20,.93);border:1.5px solid rgba(232,0,45,.5);
+  border-radius:22px;padding:7px 14px 7px 10px;
+  display:none;align-items:center;gap:8px;
+  font-size:13px;font-weight:600;color:var(--text2);
+}
+#status-badge.show{display:flex;}
+#sb-pulse{width:8px;height:8px;border-radius:50%;background:var(--accent);
+  animation:blink 1.3s ease-in-out infinite;flex-shrink:0;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.15;}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══ SPLASH ══════════════════════════════════════════════ -->
+<div id="splash">
+  <div id="splash-stars"></div>
+  <div id="splash-logo-wrap">
+    <div id="splash-icon">
+      <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Pantalla TV -->
+        <rect x="8" y="22" width="64" height="40" rx="5" fill="white" fill-opacity="0.95"/>
+        <rect x="12" y="26" width="56" height="32" rx="3" fill="#1a0008"/>
+        <!-- Señal/onda en pantalla -->
+        <path d="M28 38 Q34 30 40 38 Q46 46 52 38" stroke="#e8002d" stroke-width="3" stroke-linecap="round" fill="none"/>
+        <path d="M22 35 Q31 22 40 35 Q49 48 58 35" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".5"/>
+        <!-- Pata izquierda -->
+        <path d="M28 62 L24 70" stroke="white" stroke-width="3.5" stroke-linecap="round" opacity=".9"/>
+        <!-- Pata derecha -->
+        <path d="M52 62 L56 70" stroke="white" stroke-width="3.5" stroke-linecap="round" opacity=".9"/>
+        <!-- Base -->
+        <rect x="22" y="69" width="36" height="4" rx="2" fill="white" opacity=".8"/>
+      </svg>
+    </div>
+    <div id="splash-appname">TV <span>Argentina</span></div>
+    <div id="splash-tagline">Televisión en vivo — gratuita y libre</div>
+  </div>
+  <div id="splash-bar-wrap">
+    <div id="splash-bar-bg"><div id="splash-bar-fill"></div></div>
+    <div id="splash-status">Iniciando...</div>
+  </div>
+</div>
+
+<!-- ══ VIDEO ════════════════════════════════════════════════ -->
+<div id="video-bg"><video id="vid" autoplay playsinline></video></div>
+
+<!-- Gradients -->
+<div id="g-left"></div>
+<div id="g-bot"></div>
+
+<!-- Señal / loading -->
+<div id="signal-wrap">
+  <div id="signal-ch-logo"><img id="signal-logo-img" src="" alt=""></div>
+  <div class="big-spin"></div>
+  <div id="signal-msg">Cargando...</div>
+  <div id="signal-sub">Conectando con la señal</div>
+</div>
+
+<!-- Sin señal -->
+<div id="no-stream">
+  <div id="ns-icon">📡</div>
+  <div id="ns-msg">Sin señal disponible</div>
+  <div id="ns-sub">Presioná ↑↓ para cambiar de canal</div>
+</div>
+
+<!-- Reloj -->
+<div id="clock"></div>
+
+<!-- Zap toast -->
+<div id="zap" class="zap-off">
+  <div id="zap-inner">
+    <div id="zap-logo"><img id="zap-logo-img" src="" alt=""></div>
+    <div>
+      <div id="zap-num"></div>
+      <div id="zap-name"></div>
+      <div id="zap-cat"></div>
+      <div id="zap-prog"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Status badge -->
+<div id="status-badge">
+  <div id="sb-pulse"></div>
+  <div>
+    <div id="sb-text">Reconectando...</div>
+    <div id="sb-detail" style="font-size:11px;color:var(--muted);font-weight:400;"></div>
+  </div>
+</div>
+
+<!-- Sidebar -->
+<div id="sidebar" class="sb-off">
+  <div id="sb-head">
+    <div id="sb-mini-logo">
+      <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="8" y="22" width="64" height="40" rx="5" fill="white" fill-opacity=".95"/>
+        <rect x="12" y="26" width="56" height="32" rx="3" fill="#1a0008"/>
+        <path d="M28 38 Q34 30 40 38 Q46 46 52 38" stroke="#e8002d" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+        <path d="M28 62 L24 70" stroke="white" stroke-width="3.5" stroke-linecap="round" opacity=".9"/>
+        <path d="M52 62 L56 70" stroke="white" stroke-width="3.5" stroke-linecap="round" opacity=".9"/>
+        <rect x="22" y="69" width="36" height="4" rx="2" fill="white" opacity=".8"/>
+      </svg>
+    </div>
+    <div id="sb-head-text">
+      <div id="sb-title">TV Argentina</div>
+      <div id="sb-subtitle">Seleccioná un canal</div>
+    </div>
+  </div>
+  <div id="sb-srch-wrap">
+    <input id="sb-srch" type="text" placeholder="🔍  Buscar canal..." autocomplete="off" spellcheck="false">
+  </div>
+  <div id="sb-cats"></div>
+  <div id="ch-list"></div>
+</div>
+
+<!-- Info bar -->
+<div id="info-bar" class="ib-off">
+  <div id="ib-logo-box"><img id="ib-logo-img" src="" alt=""></div>
+  <div class="ib-texts">
+    <div id="ib-name">TV Argentina</div>
+    <div id="ib-sub">Presioná ↑↓ para comenzar</div>
+  </div>
+  <div id="ib-prog">
+    <div id="ib-ptitle"></div>
+    <div id="ib-ptime"></div>
+  </div>
+</div>
+
+<!-- Hint -->
+<div id="hint">
+  <span class="hk">↑↓</span> Cambiar canal &nbsp;
+  <span class="hk">←</span> Lista de canales &nbsp;
+  <span class="hk">OK</span> Sintonizar<br>
+  <span class="hk">★</span> Agregar a favoritos &nbsp;
+  <span class="hk">0–9</span> Canal directo
+</div>
+
+<!-- Fav toast -->
+<div id="fav-toast"></div>
+
+</div><!-- #app -->
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  SPLASH  ─  5 segundos con barra animada
+// ═══════════════════════════════════════════════════════════════════
+(function(){
+  // Estrellas
+  const sw=document.getElementById('splash-stars');
+  for(let i=0;i<80;i++){
+    const s=document.createElement('div'); s.className='star';
+    s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;
+      --d:${2+Math.random()*4}s;--delay:${Math.random()*4}s;--op:${.3+Math.random()*.7};`;
+    sw.appendChild(s);
+  }
+
+  const fill=document.getElementById('splash-bar-fill');
+  const status=document.getElementById('splash-status');
+  const splash=document.getElementById('splash');
+  const msgs=['Iniciando...','Cargando canales...','Preparando guía...','¡Listo!'];
+  const TOTAL=5000; // ms
+  let start=null;
+
+  function step(ts){
+    if(!start) start=ts;
+    const pct=Math.min((ts-start)/TOTAL*100,100);
+    fill.style.width=pct+'%';
+    const mi=Math.floor(pct/25); status.textContent=msgs[Math.min(mi,3)];
+    if(pct<100){requestAnimationFrame(step);}
+    else{
+      setTimeout(()=>{
+        splash.classList.add('fade');
+        setTimeout(()=>{splash.remove(); initApp();},900);
+      },300);
+    }
+  }
+  requestAnimationFrame(step);
+})();
+
+// ═══════════════════════════════════════════════════════════════════
+//  CANALES
+// ═══════════════════════════════════════════════════════════════════
+const CATS={
+  'Aire':        {color:'#1a5fb4',icon:'📺'},
+  'Noticias':    {color:'#b91c1c',icon:'📰'},
+  'Deportes':    {color:'#1d6930',icon:'⚽'},
+  'Entretenimiento':{color:'#7c3aed',icon:'🎬'},
+  'Cultural':    {color:'#0f766e',icon:'🎭'},
+  'Regional':    {color:'#92400e',icon:'🗺️'},
+  'Internacional':{color:'#1e40af',icon:'🌍'},
+  'Favoritos':   {color:'#b45309',icon:'★'},
+};
+
+const CH=[
+// ── AIRE ─────────────────────────────────────────────────────────
+{id:1,  name:'TV Pública',   cat:'Aire',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/TV_P%C3%BAblica_Argentina_Logo.svg/200px-TV_P%C3%BAblica_Argentina_Logo.svg.png',
+  urls:['https://live.tvpublica.ar/hls/live.m3u8','https://cdn.tvpublica.com.ar/tvpublica/live/hls/live.m3u8']},
+
+{id:2,  name:'Telefe',       cat:'Aire',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Telefe_logo_2020.svg/200px-Telefe_logo_2020.svg.png',
+  urls:['https://live.telefe.com/hls/telefe.m3u8','https://d2f1lkez5sc7kb.cloudfront.net/live/TelefeHD/smil:TelefeHD.smil/playlist.m3u8']},
+
+{id:3,  name:'El Trece',     cat:'Aire',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/El_Trece_2021.svg/200px-El_Trece_2021.svg.png',
+  urls:['https://streaming.eltrece.com.ar/hls/eltrece.m3u8','https://d2f1lkez5sc7kb.cloudfront.net/live/eltrece/smil:eltrece.smil/playlist.m3u8']},
+
+{id:4,  name:'América TV',   cat:'Aire',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Am%C3%A9rica_TV_logo.svg/200px-Am%C3%A9rica_TV_logo.svg.png',
+  urls:['https://45ad8f83296f4a4ea9b06e2b3c109e89.mediatailor.us-east-1.amazonaws.com/v1/master/579e0838513a07a0b5c91abe35d12ca29e8ed9b3/CuencaAmericaTV/playlist.m3u8']},
+
+{id:5,  name:'Canal 9',      cat:'Aire',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Canal_9_Argentina.svg/200px-Canal_9_Argentina.svg.png',
+  urls:['https://stream.canal9.com.ar/hls/canal9.m3u8','https://streaming.canal9.com.ar/live/smil:livestream.smil/playlist.m3u8']},
+
+// ── NOTICIAS ──────────────────────────────────────────────────────
+{id:6,  name:'TN',           cat:'Noticias',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/TN_logo_2019.svg/200px-TN_logo_2019.svg.png',
+  urls:['https://media-tnhd-claro.cdn.flowplayer.org/hls/live/2027740/tnhd/index.m3u8']},
+
+{id:7,  name:'C5N',          cat:'Noticias',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/C5N_logo.svg/200px-C5N_logo.svg.png',
+  urls:['https://7e2ecf6a14c14c09a45e44e4ba7e59a0.mediatailor.us-east-1.amazonaws.com/v1/master/579e0838513a07a0b5c91abe35d12ca29e8ed9b3/CuencaC5N/playlist.m3u8']},
+
+{id:8,  name:'Crónica TV',   cat:'Noticias',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Cr%C3%B3nica_TV_logo.svg/200px-Cr%C3%B3nica_TV_logo.svg.png',
+  urls:['https://cronicatv.tribu.digital/live/cronicatv/tracks-v1a1/mono.m3u8']},
+
+{id:9,  name:'A24',          cat:'Noticias',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/A24_Argentina_2016.svg/200px-A24_Argentina_2016.svg.png',
+  urls:['https://a24-live.tribu.digital/a24/smil:a24.smil/playlist.m3u8']},
+
+{id:10, name:'LN+',          cat:'Noticias',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/La_Nacion_mas.svg/200px-La_Nacion_mas.svg.png',
+  urls:['https://live-streaming.lanacion.com.ar/lnmas/prod/hls/index.m3u8']},
+
+{id:11, name:'Infobae TV',   cat:'Noticias',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Infobae_logo.svg/200px-Infobae_logo.svg.png',
+  urls:['https://infobae-live.tribu.digital/live/infobae/tracks-v1a1/mono.m3u8']},
+
+{id:12, name:'Canal 26',     cat:'Noticias',
+  logo:'https://i.imgur.com/xDjOUuz.png',
+  urls:['https://unlimited1-us.dps.live/canal26/canal26.smil/playlist.m3u8']},
+
+// ── DEPORTES ──────────────────────────────────────────────────────
+{id:13, name:'TyC Sports',   cat:'Deportes',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/TyC_Sports_logo.svg/200px-TyC_Sports_logo.svg.png',
+  urls:['https://tycsports-live.tribu.digital/live/tycsports/tracks-v1a1/mono.m3u8']},
+
+{id:14, name:'ESPN',         cat:'Deportes',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/ESPN_wordmark.svg/200px-ESPN_wordmark.svg.png',
+  urls:[]},
+
+{id:15, name:'DirecTV Sports',cat:'Deportes',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/DirecTV_Sports_logo.svg/200px-DirecTV_Sports_logo.svg.png',
+  urls:[]},
+
+// ── ENTRETENIMIENTO ────────────────────────────────────────────────
+{id:16, name:'Canal E',      cat:'Entretenimiento',
+  logo:'https://i.ibb.co/y4pkxH3/Qtc8-M2-PG-400x400.jpg',
+  urls:['https://unlimited1-us.dps.live/perfiltv/perfiltv.smil/perfiltv/livestream2/chunks.m3u8']},
+
+{id:17, name:'Net TV',       cat:'Entretenimiento',
+  logo:'https://i.imgur.com/EWmshtx.png',
+  urls:['https://unlimited1-us.dps.live/nettv/nettv.smil/playlist.m3u8']},
+
+{id:18, name:'El Destape',   cat:'Entretenimiento',
+  logo:'https://yt3.ggpht.com/a-/AAuE7mAuXDwiY8UPwtAHrGXTXkAxBjdRqws2MJIN2A=s900-mo-c-c0xffffffff-rj-k-no',
+  urls:['https://unlimited1-us.dps.live/eldestape/eldestape.smil/playlist.m3u8']},
+
+// ── CULTURAL ──────────────────────────────────────────────────────
+{id:19, name:'Paka Paka',    cat:'Cultural',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Pakapaka_logo.svg/200px-Pakapaka_logo.svg.png',
+  urls:[]},
+
+{id:20, name:'TV UNLP',      cat:'Cultural',
+  logo:'https://i.imgur.com/tvLHiAT.png',
+  urls:['https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8']},
+
+{id:21, name:'Telemax',      cat:'Cultural',
+  logo:'https://i.imgur.com/gfX0hdB.png',
+  urls:['https://live-edge01.telecentro.net.ar/live/smil:tlx.smil/playlist.m3u8']},
+
+// ── REGIONAL ──────────────────────────────────────────────────────
+{id:22, name:'Canal 2 Ushuaia',   cat:'Regional',logo:'',
+  urls:['https://streaming.canal2ushuaia.com/live/smil:canal2.smil/playlist.m3u8']},
+
+{id:23, name:'Canal 4 Posadas',   cat:'Regional',logo:'',
+  urls:['https://video3.dco.com.ar/canal4posadas/smil:canal4posadas.smil/playlist.m3u8']},
+
+{id:24, name:'Canal 10 Córdoba',  cat:'Regional',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cf/Canal_10_Cordoba.png/200px-Canal_10_Cordoba.png',
+  urls:['https://streaming.canaldiez.com.ar/live/smil:canal10.smil/playlist.m3u8']},
+
+{id:25, name:'Canal 3 Rosario',   cat:'Regional',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/El_Tres_TV.png/200px-El_Tres_TV.png',
+  urls:['https://streaming.el3tv.com/live/smil:el3tv.smil/playlist.m3u8']},
+
+{id:26, name:'Catamarca TV',      cat:'Regional',logo:'',
+  urls:['https://live.catamarcatv.gob.ar/hls/catamarcatv.m3u8']},
+
+{id:27, name:'Chubut TV',         cat:'Regional',logo:'',
+  urls:['https://live.chubuttv.gob.ar/hls/chubuttv.m3u8']},
+
+{id:28, name:'Canal Legal',       cat:'Regional',logo:'',
+  urls:['https://streaming.canallegal.gob.ar/live/smil:canallegal.smil/playlist.m3u8']},
+
+// ── INTERNACIONAL ─────────────────────────────────────────────────
+{id:29, name:'RT Español',        cat:'Internacional',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/RT_logo_2023.svg/200px-RT_logo_2023.svg.png',
+  urls:['https://rt-esp.rttv.com/live/rtesp/playlist.m3u8','https://rt-esp.rttv.com/live/rtesp/index.m3u8']},
+
+{id:30, name:'DW Español',        cat:'Internacional',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/Deutsche_Welle_symbol_2012.svg/200px-Deutsche_Welle_symbol_2012.svg.png',
+  urls:['https://dwamdstream105.akamaized.net/hls/live/2015523/dwstream105/index.m3u8']},
+
+{id:31, name:'France 24 ES',      cat:'Internacional',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/France_24_2021.svg/200px-France_24_2021.svg.png',
+  urls:['https://stream.france24.com/hls/live/2037226/F24_ES_HI_HLS/master.m3u8','https://stream.france24.com/hls/live/2037230/F24_ES_LO_HLS/master.m3u8']},
+
+{id:32, name:'CNN en Español',    cat:'Internacional',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/CNN_en_Espa%C3%B1ol_logo.svg/200px-CNN_en_Espa%C3%B1ol_logo.svg.png',
+  urls:['https://cnn-cnninternational-1-us.free.tubi.tv/out/v1/b69ad5d49e4e4dbbb2bca02eb61bdb7b/index.m3u8']},
+
+{id:33, name:'Euronews ES',       cat:'Internacional',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Euronews_logo_2022.svg/200px-Euronews_logo_2022.svg.png',
+  urls:['https://rakuten-euronews-2-es.samsung.wurl.tv/manifest/playlist.m3u8']},
+
+{id:34, name:'NHK World',         cat:'Internacional',
+  logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/NHK_World_logo.svg/200px-NHK_World_logo.svg.png',
+  urls:['https://nhkworldjapanese-i.akamaihd.net/hls/live/573071/nhkworld/index_4M.m3u8']},
+];
+
+// EPG mínima
+const EPG={
+  'TV Pública':[{t:'Visión 7',s:'20:00',d:60},{t:'Cine Argentino',s:'22:00',d:120}],
+  'Telefe':[{t:'Mañanísima',s:'09:00',d:180},{t:'Cortá por Lozano',s:'14:00',d:120},{t:'Telefe Noticias',s:'20:00',d:60},{t:'La Voz Argentina',s:'22:00',d:120}],
+  'El Trece':[{t:'Arriba Argentinos',s:'07:00',d:180},{t:'El Noticiero',s:'18:00',d:60},{t:'Los 8 Escalones',s:'20:30',d:90}],
+  'TN':[{t:'TN Mañana',s:'06:00',d:180},{t:'TN al Mediodía',s:'12:00',d:120},{t:'TN Central',s:'20:00',d:120}],
+  'C5N':[{t:'Bien de Mañana',s:'08:00',d:120},{t:'Ahora CNN',s:'22:00',d:60}],
+  'A24':[{t:'Feinmann 910',s:'09:00',d:120},{t:'Alguien tiene que decirlo',s:'18:00',d:120}],
+  'Crónica TV':[{t:'Crónica Matutina',s:'07:00',d:180},{t:'Urgente 24',s:'20:00',d:120}],
+  'DW Español':[{t:'Noticias DW',s:'07:00',d:60},{t:'El Día',s:'20:00',d:60}],
+  'RT Español':[{t:'El Mundo en Contexto',s:'08:00',d:60},{t:'En Pocas Palabras',s:'20:00',d:60}],
+};
+function epgNow(name){
+  const arr=EPG[name]; if(!arr) return null;
+  const n=new Date(),m=n.getHours()*60+n.getMinutes();
+  for(const p of arr){
+    const[h,mi]=p.s.split(':').map(Number),s=h*60+mi,e=s+p.d;
+    if(m>=s&&m<e){
+      const eh=String(Math.floor(e/60)).padStart(2,'0'),em=String(e%60).padStart(2,'0');
+      return{title:p.t,time:`${p.s} – ${eh}:${em}`};
+    }
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════════
+function ini(n){return n.split(' ').map(w=>w[0]).join('').slice(0,3).toUpperCase();}
+function catCol(cat){return(CATS[cat]||{color:'#444'}).color;}
+
+function buildThumb(ch,w=52,h=36){
+  if(ch.logo){
+    const d=document.createElement('div');
+    d.className='ch-thumb';d.style.cssText=`width:${w}px;height:${h}px;`;
+    const img=document.createElement('img');
+    img.loading='lazy';img.src=ch.logo;img.alt=ch.name;
+    img.onerror=()=>d.replaceWith(buildFb(ch,w,h));
+    d.appendChild(img);return d;
+  }
+  return buildFb(ch,w,h);
+}
+function buildFb(ch,w=52,h=36){
+  const d=document.createElement('div');
+  d.className='ch-fb';
+  d.style.cssText=`width:${w}px;height:${h}px;background:${catCol(ch.cat)};font-size:${Math.max(9,Math.floor(w/5))}px;`;
+  d.textContent=ini(ch.name);return d;
+}
+function setLogoEl(el,ch,w,h){
+  el.innerHTML='';
+  if(ch.logo){
+    const img=document.createElement('img');
+    img.src=ch.logo;img.alt=ch.name;img.style.cssText='width:100%;height:100%;object-fit:contain;';
+    img.onerror=()=>{el.innerHTML='';el.appendChild(buildFb(ch,w,h));};
+    el.appendChild(img);
+  } else {el.appendChild(buildFb(ch,w,h));}
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════════
+let channels=[...CH];
+let filtered=[...CH];
+let curIdx=0, listIdx=0;
+let sidebarOpen=false, ovVisible=true;
+let ovTimer=null, zapTimer=null, favTimer=null, retryTimer=null;
+let hlsInst=null;
+let urlIdx=0, retryCount=0;
+let searchQ='', activeCat='Todos';
+let favs=new Set(JSON.parse(localStorage.getItem('tv_ar_favs')||'[]'));
+
+// DOM
+const vid=document.getElementById('vid');
+const sidebar=document.getElementById('sidebar');
+const chListEl=document.getElementById('ch-list');
+const sbSrch=document.getElementById('sb-srch');
+const sbCats=document.getElementById('sb-cats');
+const infoBar=document.getElementById('info-bar');
+const ibName=document.getElementById('ib-name');
+const ibSub=document.getElementById('ib-sub');
+const ibLogoBox=document.getElementById('ib-logo-box');
+const ibPtitle=document.getElementById('ib-ptitle');
+const ibPtime=document.getElementById('ib-ptime');
+const zapEl=document.getElementById('zap');
+const zapLogoEl=document.getElementById('zap-logo');
+const zapNum=document.getElementById('zap-num');
+const zapName=document.getElementById('zap-name');
+const zapCat=document.getElementById('zap-cat');
+const zapProg=document.getElementById('zap-prog');
+const sigWrap=document.getElementById('signal-wrap');
+const sigLogoImg=document.getElementById('signal-logo-img');
+const sigMsg=document.getElementById('signal-msg');
+const sigSub=document.getElementById('signal-sub');
+const noStream=document.getElementById('no-stream');
+const statusBadge=document.getElementById('status-badge');
+const sbText=document.getElementById('sb-text');
+const sbDetail=document.getElementById('sb-detail');
+const clockEl=document.getElementById('clock');
+const gLeft=document.getElementById('g-left');
+const gBot=document.getElementById('g-bot');
+const hintEl=document.getElementById('hint');
+const favToast=document.getElementById('fav-toast');
+const sbSubtitle=document.getElementById('sb-subtitle');
+
+// ── CLOCK ──────────────────────────────────────────────────────────
+function tick(){
+  const n=new Date();
+  const days=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  const mons=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  clockEl.textContent=`${days[n.getDay()]} ${n.getDate()} ${mons[n.getMonth()]}  ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
+}
+
+// ── FILTERS ────────────────────────────────────────────────────────
+function buildFilters(){
+  const cats=['Todos','Favoritos',...Object.keys(CATS).filter(k=>k!=='Favoritos')];
+  sbCats.innerHTML='';
+  cats.forEach(c=>{
+    const t=document.createElement('div');
+    t.className='ctab'+(c===activeCat?' on':'');
+    t.textContent=(CATS[c]?CATS[c].icon+' ':'')+c;
+    t.onclick=()=>{activeCat=c;listIdx=0;buildFilters();renderList();};
+    sbCats.appendChild(t);
+  });
+}
+
+function buildFiltered(){
+  const q=searchQ.toLowerCase();
+  if(activeCat==='Favoritos'){
+    filtered=channels.filter(c=>favs.has(c.id)&&(!q||c.name.toLowerCase().includes(q)));
+  } else if(activeCat==='Todos'){
+    filtered=channels.filter(c=>!q||c.name.toLowerCase().includes(q)||c.cat.toLowerCase().includes(q));
+  } else {
+    filtered=channels.filter(c=>c.cat===activeCat&&(!q||c.name.toLowerCase().includes(q)));
+  }
+}
+
+function renderList(){
+  buildFiltered();
+  chListEl.innerHTML='';
+  const curCh=channels[curIdx];
+  sbSubtitle.textContent=filtered.length+' canales disponibles';
+
+  const groups={};
+  filtered.forEach(ch=>{
+    const g=(activeCat==='Todos'||activeCat==='Favoritos')?ch.cat:'';
+    if(!groups[g])groups[g]=[];
+    groups[g].push(ch);
+  });
+
+  let gi=0;
+  Object.entries(groups).forEach(([grp,chs])=>{
+    if(grp&&(activeCat==='Todos'||activeCat==='Favoritos')){
+      const gl=document.createElement('div');gl.className='g-label';
+      const ico=(CATS[grp]||{icon:''}).icon;
+      gl.innerHTML=`<span>${ico} ${grp}</span><div class="g-label-line"></div>`;
+      chListEl.appendChild(gl);
+    }
+    chs.forEach(ch=>{
+      const i=gi++;
+      const isPlaying=curCh&&ch.id===curCh.id;
+      const isFoc=i===listIdx;
+      const div=document.createElement('div');
+      div.className='ch'+(isFoc?' foc':'')+(isPlaying?' playing':'');
+
+      const num=document.createElement('div');num.className='ch-num';num.textContent=ch.id;
+      const thumb=buildThumb(ch);
+      const info=document.createElement('div');info.className='ch-info';
+      const nm=document.createElement('div');nm.className='ch-name';nm.textContent=ch.name;
+      const epg=epgNow(ch.name);
+      const sub=document.createElement('div');sub.className='ch-epg';
+      sub.textContent=epg?'▶ '+epg.title:ch.cat;
+      info.appendChild(nm);info.appendChild(sub);
+
+      const r=document.createElement('div');r.className='ch-r';
+      const dot=document.createElement('div');
+      dot.className='ch-dot'+(isPlaying?' live':'');
+      const fav=document.createElement('div');
+      fav.className='ch-fav'+(favs.has(ch.id)?' on':'');
+      fav.textContent='★';
+      r.appendChild(dot);r.appendChild(fav);
+
+      div.appendChild(num);div.appendChild(thumb);div.appendChild(info);div.appendChild(r);
+      div.onclick=()=>{listIdx=i;tuneChannel(channels.indexOf(ch));closeSidebar();};
+      chListEl.appendChild(div);
+    });
+  });
+}
+
+// ── OVERLAY ────────────────────────────────────────────────────────
+function showOverlay(autohide=true){
+  gLeft.classList.remove('g-off');gBot.classList.remove('g-off');
+  infoBar.classList.remove('ib-off');
+  clockEl.style.opacity='1';hintEl.style.opacity='1';
+  ovVisible=true;
+  clearTimeout(ovTimer);
+  if(autohide&&!sidebarOpen) ovTimer=setTimeout(hideOverlay,8000);
+}
+function hideOverlay(){
+  if(sidebarOpen)return;
+  gLeft.classList.add('g-off');gBot.classList.add('g-off');
+  infoBar.classList.add('ib-off');
+  clockEl.style.opacity='0.35';hintEl.style.opacity='0';
+  ovVisible=false;
+}
+function keepOv(){if(!sidebarOpen){clearTimeout(ovTimer);ovTimer=setTimeout(hideOverlay,8000);}}
+
+// ── INFO BAR ───────────────────────────────────────────────────────
+function updateInfoBar(ch){
+  ibName.textContent=ch.name;
+  ibSub.textContent=`Canal ${ch.id} · ${ch.cat}`;
+  setLogoEl(ibLogoBox,ch,64,46);
+  const p=epgNow(ch.name);
+  ibPtitle.textContent=p?p.title:'';
+  ibPtime.textContent=p?p.time:'';
+}
+
+// ── ZAP TOAST ──────────────────────────────────────────────────────
+function showZap(ch){
+  zapNum.textContent=`Canal ${ch.id}`;
+  zapName.textContent=ch.name;
+  zapCat.textContent=(CATS[ch.cat]||{icon:''}).icon+' '+ch.cat;
+  const p=epgNow(ch.name);
+  zapProg.textContent=p?'▶ '+p.title:'';
+  setLogoEl(zapLogoEl,ch,64,46);
+  zapEl.classList.remove('zap-off');
+  clearTimeout(zapTimer);
+  zapTimer=setTimeout(()=>zapEl.classList.add('zap-off'),5000);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  SINTONÍA
+// ═══════════════════════════════════════════════════════════════════
+function tuneChannel(idx){
+  if(idx<0||idx>=channels.length)return;
+  const ch=channels[idx];
+  curIdx=idx;urlIdx=0;retryCount=0;
+  sigWrap.classList.remove('show');
+  noStream.classList.remove('show');
+  statusBadge.classList.remove('show');
+  updateInfoBar(ch);
+  showZap(ch);
+  renderList();
+  showOverlay();
+
+  // Logo en el cargador
+  sigLogoImg.src=ch.logo||'';
+  sigLogoImg.onerror=()=>{
+    document.getElementById('signal-ch-logo').innerHTML='';
+    document.getElementById('signal-ch-logo').appendChild(buildFb(ch,80,56));
+  };
+
+  if(!ch.urls||!ch.urls.length){
+    noStream.classList.add('show');return;
+  }
+  showSignal('Cargando...','Conectando con la señal');
+  loadHLS(ch.urls[0],ch);
+}
+
+function showSignal(msg,sub){
+  sigMsg.textContent=msg;
+  sigSub.textContent=sub||'';
+  noStream.classList.remove('show');
+  statusBadge.classList.remove('show');
+  sigWrap.classList.add('show');
+}
+
+function loadHLS(url,ch){
+  if(hlsInst){hlsInst.destroy();hlsInst=null;}
+  vid.src='';
+
+  if(Hls.isSupported()){
+    hlsInst=new Hls({
+      maxBufferLength:90,maxMaxBufferLength:180,
+      maxBufferSize:200*1000*1000,maxBufferHole:2,
+      enableWorker:true,lowLatencyMode:false,startLevel:-1,
+      fragLoadingMaxRetry:8,manifestLoadingMaxRetry:5,levelLoadingMaxRetry:6,
+      fragLoadingTimeOut:30000,manifestLoadingTimeOut:20000,levelLoadingTimeOut:20000,
+    });
+    hlsInst.loadSource(url);
+    hlsInst.attachMedia(vid);
+    hlsInst.on(Hls.Events.MANIFEST_PARSED,()=>{
+      vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{});});
+    });
+    hlsInst.on(Hls.Events.ERROR,(e,d)=>{
+      if(!d.fatal)return;
+      nextSource(ch);
+    });
+  } else if(vid.canPlayType('application/vnd.apple.mpegurl')){
+    vid.src=url;
+    vid.onloadedmetadata=()=>vid.play().catch(()=>{});
+    vid.onerror=()=>nextSource(ch);
+  } else {
+    noStream.classList.add('show');sigWrap.classList.remove('show');
+  }
+}
+
+function nextSource(ch){
+  const urls=ch.urls||[];
+  urlIdx++;
+  if(urlIdx<urls.length){
+    showSignal('Cargando...','Probando fuente alternativa');
+    loadHLS(urls[urlIdx],ch);return;
+  }
+  retryCount++;
+  if(retryCount<=4){
+    const wait=[4000,7000,12000,20000][retryCount-1];
+    showSignal('Cargando...','Reintentando en '+Math.round(wait/1000)+'s…');
+    clearTimeout(retryTimer);
+    retryTimer=setTimeout(()=>{urlIdx=0;loadHLS(ch.urls[0],ch);},wait);
+  } else {
+    sigWrap.classList.remove('show');
+    noStream.classList.add('show');
+  }
+}
+
+vid.addEventListener('playing',()=>{
+  sigWrap.classList.remove('show');
+  noStream.classList.remove('show');
+  statusBadge.classList.remove('show');
+  retryCount=0;
+});
+vid.addEventListener('waiting',()=>{
+  if(!sigWrap.classList.contains('show'))
+    showSignal('Cargando...','Esperando datos de la señal');
+});
+vid.addEventListener('stalled',()=>{
+  if(channels[curIdx])showSignal('Cargando...','Señal inestable, reconectando...');
+});
+vid.addEventListener('error',()=>{if(channels[curIdx])nextSource(channels[curIdx]);});
+
+// ── SIDEBAR ────────────────────────────────────────────────────────
+function openSidebar(){
+  sidebarOpen=true;
+  sidebar.classList.remove('sb-off');
+  const cc=channels[curIdx];
+  const pos=filtered.findIndex(c=>c.id===cc?.id);
+  if(pos>=0)listIdx=pos;
+  renderList();scrollFoc();
+  clearTimeout(ovTimer);
+  showOverlay(false);
+}
+function closeSidebar(){
+  sidebarOpen=false;
+  sidebar.classList.add('sb-off');
+  clearTimeout(ovTimer);
+  ovTimer=setTimeout(hideOverlay,8000);
+}
+function scrollFoc(){
+  const items=chListEl.querySelectorAll('.ch');
+  if(items[listIdx])items[listIdx].scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+
+// ── FAVORITOS ──────────────────────────────────────────────────────
+function toggleFav(id){
+  favs.has(id)?favs.delete(id):favs.add(id);
+  localStorage.setItem('tv_ar_favs',JSON.stringify([...favs]));
+  const ch=channels.find(c=>c.id===id);
+  favToast.textContent=favs.has(id)?`★ ${ch?.name} — agregado a favoritos`:`☆ ${ch?.name} — quitado de favoritos`;
+  favToast.classList.add('show');
+  clearTimeout(favTimer);
+  favTimer=setTimeout(()=>favToast.classList.remove('show'),2500);
+  renderList();
+}
+
+// ── TECLADO / CONTROL REMOTO ───────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(sbSrch===document.activeElement){
+    if(e.key==='Escape'){sbSrch.blur();sbSrch.value='';searchQ='';renderList();}
+    return;
+  }
+  if(!ovVisible)showOverlay(); else keepOv();
+
+  if(sidebarOpen){
+    switch(e.key){
+      case 'ArrowUp':
+        e.preventDefault();listIdx=Math.max(0,listIdx-1);renderList();scrollFoc();break;
+      case 'ArrowDown':
+        e.preventDefault();listIdx=Math.min(filtered.length-1,listIdx+1);renderList();scrollFoc();break;
+      case 'Enter':case 'OK':
+        e.preventDefault();
+        if(filtered[listIdx]){tuneChannel(channels.indexOf(filtered[listIdx]));closeSidebar();}break;
+      case 'ArrowLeft':case 'Escape':case 'Back':case 'Backspace':
+        e.preventDefault();closeSidebar();break;
+      case 'r':case 'R':case 'ColorF0Red':
+        e.preventDefault();
+        if(filtered[listIdx])toggleFav(filtered[listIdx].id);break;
+      case 'b':case 'B':
+        e.preventDefault();sbSrch.focus();break;
+    }
+  } else {
+    switch(e.key){
+      case 'ArrowUp':case 'ChannelUp':
+        e.preventDefault();
+        if(curIdx>0){curIdx--;tuneChannel(curIdx);}break;
+      case 'ArrowDown':case 'ChannelDown':
+        e.preventDefault();
+        if(curIdx<channels.length-1){curIdx++;tuneChannel(curIdx);}break;
+      case 'ArrowLeft':case 'Back':case 'Backspace':
+        e.preventDefault();openSidebar();break;
+      case 'Enter':case 'OK':
+        e.preventDefault();
+        zapEl.classList.contains('zap-off')?showZap(channels[curIdx]):zapEl.classList.add('zap-off');break;
+      case 'r':case 'R':case 'ColorF0Red':
+        e.preventDefault();toggleFav(channels[curIdx].id);break;
+      case 'b':case 'B':
+        e.preventDefault();openSidebar();setTimeout(()=>sbSrch.focus(),100);break;
+      default:if(/^\d$/.test(e.key))numInput(e.key);
+    }
+  }
+});
+
+let numBuf='',numTm=null;
+function numInput(d){
+  numBuf+=d;clearTimeout(numTm);
+  numTm=setTimeout(()=>{
+    const n=parseInt(numBuf);
+    const i=channels.findIndex(c=>c.id===n);
+    if(i>=0)tuneChannel(i);
+    numBuf='';
+  },1300);
+}
+
+sbSrch.addEventListener('input',()=>{searchQ=sbSrch.value;listIdx=0;renderList();});
+sbSrch.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();sbSrch.blur();}});
+document.getElementById('video-bg').addEventListener('click',()=>ovVisible?hideOverlay():showOverlay());
+
+// ═══════════════════════════════════════════════════════════════════
+//  INIT (llamado desde splash)
+// ═══════════════════════════════════════════════════════════════════
+function initApp(){
+  tick(); setInterval(tick,15000);
+  buildFilters();
+  renderList();
+  showOverlay();
+  tuneChannel(0);
+}
+</script>
+</body>
+</html>
